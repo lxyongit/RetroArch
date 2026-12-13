@@ -12,7 +12,25 @@
 #include "win32_game_tools.h"
 #include "../desktop_game_tools.h"
 
+/* These short-lived buffers are used only by synchronous native UI calls.
+ * A ring permits several localized arguments in the same Win32 call. */
+const wchar_t *win32_game_tools_label(enum msg_hash_enums message)
+{
+   static wchar_t labels[8][1024];
+   static unsigned next;
+   wchar_t *result = labels[next++ % 8];
+   wchar_t *wide = utf8_to_utf16_string_alloc(msg_hash_to_str(message));
+   result[0] = L'\0';
+   if (wide)
+   {
+      lstrcpynW(result, wide, 1024);
+      free(wide);
+   }
+   return result;
+}
+
 #if defined(__WINRT__) || defined(_XBOX)
+void win32_button_mapping_show(HWND owner) { (void)owner; }
 void win32_game_tools_show(HWND owner, bool saves)
 {
    (void)owner;
@@ -104,7 +122,7 @@ static void dgtw_preview(dgtw_panel_t *panel)
       DeleteObject(panel->bitmap);
    panel->bitmap = NULL;
    ShowWindow(panel->placeholder, SW_SHOWNA);
-   SetWindowTextW(panel->time, L"\u4fdd\u5b58\u65f6\u95f4\uff1a\u672a\u4fdd\u5b58");
+   SetWindowTextW(panel->time, win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_UNSAVED));
    memset(&state, 0, sizeof(state));
    if (selected >= 0)
       desktop_game_tools_save_slot((unsigned)selected, &state);
@@ -184,7 +202,7 @@ static void dgtw_picker(dgtw_panel_t *panel)
       return;
    }
    SendMessageW(panel->picker, LB_RESETCONTENT, 0, 0);
-   SendMessageW(panel->picker, LB_ADDSTRING, 0, (LPARAM)L"\u5173\u95ed");
+   SendMessageW(panel->picker, LB_ADDSTRING, 0, (LPARAM)win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OFF));
    for (j = 0; j < cheats[selected].num_options; j++)
       dgtw_add(panel->picker, cheats[selected].options[j].name);
    SendMessageW(panel->picker, LB_SETCURSEL,
@@ -211,7 +229,7 @@ static void dgtw_refresh(dgtw_panel_t *panel)
             char caption[96];
             desktop_game_tools_save_slot((unsigned)i, &state);
             snprintf(caption, sizeof(caption), state.exists
-                  ? "即时存档 · 槽位 %u" : "空槽位 · 槽位 %u", (unsigned)i);
+                  ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SLOT) : msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SLOT), (unsigned)i);
             dgtw_add(panel->list, caption);
          }
       SendMessageW(panel->list, LB_SETCURSEL, selected < 0 ? 0 : selected, 0);
@@ -226,10 +244,10 @@ static void dgtw_refresh(dgtw_panel_t *panel)
             selected >= 0 && (size_t)selected < count ? selected : 0, 0);
       dgtw_picker(panel);
    }
-   dgtw_text(panel->status, !panel->was_running ? "请先启动游戏。"
+   dgtw_text(panel->status, !panel->was_running ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME)
          : (!panel->saves && *desktop_game_tools_cheat_error()
             ? desktop_game_tools_cheat_error() : (!panel->saves && !count
-               ? "当前游戏没有可用金手指。" : "")));
+               ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_CHEATS) : "")));
 }
 
 static void dgtw_action(dgtw_panel_t *panel, unsigned action)
@@ -244,16 +262,16 @@ static void dgtw_action(dgtw_panel_t *panel, unsigned action)
    }
    if (panel->pending_slot >= 0)
    {
-      dgtw_text(panel->status, "正在保存存档，请稍后再试。");
+      dgtw_text(panel->status, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY));
       return;
    }
    if (selected < 0 || !desktop_game_tools_save_slot((unsigned)selected, &state))
       return;
    if (state.exists && action != DGTW_LOAD &&
          MessageBoxW(panel->window, action == DGTW_DELETE
-               ? L"\u786e\u8ba4\u5220\u9664\u9009\u4e2d\u69fd\u4f4d\u7684\u5b58\u6863\u5417\uff1f\u6b64\u64cd\u4f5c\u65e0\u6cd5\u64a4\u9500\u3002"
-               : L"\u786e\u8ba4\u7528\u5f53\u524d\u6e38\u620f\u8fdb\u5ea6\u8986\u76d6\u9009\u4e2d\u69fd\u4f4d\u5417\uff1f\u6b64\u64cd\u4f5c\u65e0\u6cd5\u64a4\u9500\u3002",
-               action == DGTW_DELETE ? L"\u5220\u9664\u5b58\u6863" : L"\u8986\u76d6\u5b58\u6863",
+               ? win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_CONFIRM)
+               : win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_CONFIRM),
+               action == DGTW_DELETE ? win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_TITLE) : win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_TITLE),
                MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST) != IDOK)
       return;
    panel->pending_modified = dgtw_modified(state.path);
@@ -261,8 +279,8 @@ static void dgtw_action(dgtw_panel_t *panel, unsigned action)
          : (action == DGTW_DELETE ? desktop_game_tools_delete_save((unsigned)selected)
             : desktop_game_tools_write_save((unsigned)selected));
    dgtw_refresh(panel);
-   dgtw_text(panel->status, ok ? (action == DGTW_WRITE ? "正在保存…"
-         : (action == DGTW_LOAD ? "已请求读取存档。" : "已删除存档。"))
+   dgtw_text(panel->status, ok ? (action == DGTW_WRITE ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVING)
+         : (action == DGTW_LOAD ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_REQUESTED) : msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETED)))
          : desktop_game_tools_error());
    if (ok && action == DGTW_WRITE)
    {
@@ -282,11 +300,11 @@ static LRESULT CALLBACK dgtw_proc(HWND window, UINT message, WPARAM wparam, LPAR
       panel->font = CreateFontW(-MulDiv(10, panel->dpi, 72), 0, 0, 0, FW_NORMAL,
             FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
             CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-      dgtw_control(panel, L"STATIC", panel->saves ? L"\u5373\u65f6\u5b58\u6863" : L"\u91d1\u624b\u6307",
+      dgtw_control(panel, L"STATIC", panel->saves ? win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES) : win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS),
             0, 20, 18, 190, 24, 0);
       dgtw_control(panel, L"STATIC", panel->saves
-            ? L"\u56fa\u5b9a 10 \u4e2a\u69fd\u4f4d\uff080\u20139\uff09"
-            : L"\u4fee\u6539\u540e\u7acb\u5373\u5728\u6e38\u620f\u4e2d\u751f\u6548",
+            ? win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_HINT)
+            : win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_HINT),
             0, 330, 18, 300, 24, 0);
       panel->status = dgtw_control(panel, L"STATIC", L"", 0, 20, 48, 600, 24, 0);
       panel->list = dgtw_control(panel, L"LISTBOX", L"",
@@ -296,25 +314,25 @@ static LRESULT CALLBACK dgtw_proc(HWND window, UINT message, WPARAM wparam, LPAR
       {
          panel->preview = dgtw_control(panel, L"STATIC", L"", SS_BITMAP | SS_CENTERIMAGE,
                465, 100, 160, 100, 0);
-         panel->placeholder = dgtw_control(panel, L"STATIC", L"\u6682\u65e0\u7f29\u7565\u56fe",
+         panel->placeholder = dgtw_control(panel, L"STATIC", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_THUMBNAIL),
                SS_CENTER | SS_CENTERIMAGE, 465, 100, 160, 100, 0);
-         dgtw_control(panel, L"STATIC", L"\u5b58\u6863\u7f29\u7565\u56fe",
+         dgtw_control(panel, L"STATIC", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_PREVIEW),
                0, 465, 76, 160, 20, 0);
          panel->time = dgtw_control(panel, L"STATIC", L"", 0, 465, 214, 170, 48, 0);
-         dgtw_control(panel, L"BUTTON", L"\u8bfb\u53d6", WS_TABSTOP,
+         dgtw_control(panel, L"BUTTON", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD), WS_TABSTOP,
                120, 448, 90, 32, DGTW_LOAD);
-         dgtw_control(panel, L"BUTTON", L"\u4fdd\u5b58 / \u8986\u76d6", WS_TABSTOP,
+         dgtw_control(panel, L"BUTTON", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_WRITE), WS_TABSTOP,
                230, 448, 110, 32, DGTW_WRITE);
-         dgtw_control(panel, L"BUTTON", L"\u5220\u9664", WS_TABSTOP,
+         dgtw_control(panel, L"BUTTON", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE), WS_TABSTOP,
                360, 448, 90, 32, DGTW_DELETE);
       }
       else
       {
-         dgtw_control(panel, L"STATIC", L"\u5f53\u524d\u9009\u9879", 0, 20, 370, 100, 24, 0);
+         dgtw_control(panel, L"STATIC", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CURRENT_OPTION), 0, 20, 370, 100, 24, 0);
          panel->picker = dgtw_control(panel, L"LISTBOX", L"",
                WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
                130, 366, 470, 110, DGTW_PICKER);
-         panel->toggle = dgtw_control(panel, L"BUTTON", L"\u542f\u7528", WS_TABSTOP | BS_AUTOCHECKBOX,
+         panel->toggle = dgtw_control(panel, L"BUTTON", win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_ENABLE), WS_TABSTOP | BS_AUTOCHECKBOX,
                510, 366, 90, 28, DGTW_TOGGLE);
       }
       SetTimer(window, 1, 250, NULL);
@@ -372,7 +390,7 @@ static LRESULT CALLBACK dgtw_proc(HWND window, UINT message, WPARAM wparam, LPAR
                   desktop_game_tools_capture_thumbnail((unsigned)panel->pending_slot);
                panel->pending_slot = -1;
                dgtw_refresh(panel);
-               dgtw_text(panel->status, updated ? "已保存存档。" : "未能创建存档，请查看 RetroArch 的错误提示。");
+               dgtw_text(panel->status, updated ? msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVED) : msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_FAILED));
             }
          }
          return 0;
@@ -415,7 +433,7 @@ void win32_game_tools_show(HWND owner, bool saves)
       rect.bottom = MulDiv(500, panel->dpi, 96);
       AdjustWindowRectEx(&rect, WS_POPUP | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_TOOLWINDOW);
       panel->window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
-            dgtw_class, saves ? L"\u5b58\u6863\u7ba1\u7406" : L"\u91d1\u624b\u6307",
+            dgtw_class, saves ? win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES) : win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS),
             WS_POPUP | WS_CAPTION | WS_SYSMENU, CW_USEDEFAULT, CW_USEDEFAULT,
             rect.right - rect.left, rect.bottom - rect.top, owner, NULL,
             GetModuleHandle(NULL), panel);
@@ -443,4 +461,279 @@ void win32_game_tools_destroy(void)
    if (dgtw_cheats.window)
       DestroyWindow(dgtw_cheats.window);
 }
+/* A modal editor keeps the native input loop from dispatching game hotkeys. */
+enum { DGTM_PORT = 6300, DGTM_ROWS, DGTM_KEY, DGTM_PAD, DGTM_RESET_KEY, DGTM_RESET_PAD };
+typedef struct dgtm_dialog
+{
+   dgtw_panel_t panel;
+   desktop_button_mapping_t mapping;
+   unsigned port, row, capture_mode, consumed_key;
+   DWORD capture_deadline;
+   desktop_mapping_capture_t capture;
+} dgtm_dialog_t;
+
+static void dgtm_combo_add(HWND combo, const char *name, unsigned value)
+{
+   wchar_t *wide = utf8_to_utf16_string_alloc(name);
+   if (wide)
+   {
+      LRESULT item = SendMessageW(combo, CB_ADDSTRING, 0, (LPARAM)wide);
+      if (item >= 0) SendMessageW(combo, CB_SETITEMDATA, item, value);
+      free(wide);
+   }
+}
+
+static dgtm_dialog_t *dgtm_active;
+
+static void dgtm_fill(dgtm_dialog_t *dialog)
+{
+   char text[256];
+   const struct retro_keybind *bind = &dialog->mapping.binds[dialog->port][dialog->row];
+   desktop_mapping_key_name(bind->key, text, sizeof(text));
+   dgtw_text(GetDlgItem(dialog->panel.window, DGTM_KEY), text);
+   desktop_mapping_current_name(dialog->port, dialog->row, bind, text, sizeof(text));
+   dgtw_text(GetDlgItem(dialog->panel.window, DGTM_PAD), text);
+}
+
+static void dgtm_stop_capture(dgtm_dialog_t *dialog)
+{
+   dialog->capture_mode = 0;
+   KillTimer(dialog->panel.window, 2);
+   dgtm_fill(dialog);
+}
+
+static enum retro_key dgtm_keyboard_key(unsigned vk, LPARAM data)
+{
+   bool extended = (data & (1L << 24)) != 0;
+   if (vk >= 'A' && vk <= 'Z') return (enum retro_key)(RETROK_a + vk - 'A');
+   if (vk >= '0' && vk <= '9') return (enum retro_key)(RETROK_0 + vk - '0');
+   if (vk >= VK_F1 && vk <= VK_F15) return (enum retro_key)(RETROK_F1 + vk - VK_F1);
+   if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return (enum retro_key)(RETROK_KP0 + vk - VK_NUMPAD0);
+   switch (vk)
+   {
+      case VK_ESCAPE: return RETROK_ESCAPE;
+      case VK_TAB: return RETROK_TAB;
+      case VK_SPACE: return RETROK_SPACE;
+      case VK_RETURN: return extended ? RETROK_KP_ENTER : RETROK_RETURN;
+      case VK_BACK: return RETROK_BACKSPACE;
+      case VK_DELETE: return RETROK_DELETE;
+      case VK_INSERT: return RETROK_INSERT;
+      case VK_HOME: return RETROK_HOME;
+      case VK_END: return RETROK_END;
+      case VK_PRIOR: return RETROK_PAGEUP;
+      case VK_NEXT: return RETROK_PAGEDOWN;
+      case VK_LEFT: return RETROK_LEFT;
+      case VK_RIGHT: return RETROK_RIGHT;
+      case VK_UP: return RETROK_UP;
+      case VK_DOWN: return RETROK_DOWN;
+      case VK_SHIFT: return ((data >> 16) & 0xff) == 0x36 ? RETROK_RSHIFT : RETROK_LSHIFT;
+      case VK_CONTROL: return extended ? RETROK_RCTRL : RETROK_LCTRL;
+      case VK_MENU: return extended ? RETROK_RALT : RETROK_LALT;
+      case VK_LSHIFT: return RETROK_LSHIFT;
+      case VK_RSHIFT: return RETROK_RSHIFT;
+      case VK_LCONTROL: return RETROK_LCTRL;
+      case VK_RCONTROL: return RETROK_RCTRL;
+      case VK_LMENU: return RETROK_LALT;
+      case VK_RMENU: return RETROK_RALT;
+      case VK_LWIN: return RETROK_LSUPER;
+      case VK_RWIN: return RETROK_RSUPER;
+      case VK_APPS: return RETROK_MENU;
+      case VK_CAPITAL: return RETROK_CAPSLOCK;
+      case VK_NUMLOCK: return RETROK_NUMLOCK;
+      case VK_SCROLL: return RETROK_SCROLLOCK;
+      case VK_PAUSE: return RETROK_PAUSE;
+      case VK_SNAPSHOT: return RETROK_PRINT;
+      case VK_ADD: return RETROK_KP_PLUS;
+      case VK_SUBTRACT: return RETROK_KP_MINUS;
+      case VK_MULTIPLY: return RETROK_KP_MULTIPLY;
+      case VK_DIVIDE: return RETROK_KP_DIVIDE;
+      case VK_DECIMAL: return RETROK_KP_PERIOD;
+      case 0xba: return RETROK_SEMICOLON;
+      case 0xbb: return RETROK_EQUALS;
+      case 0xbc: return RETROK_COMMA;
+      case 0xbd: return RETROK_MINUS;
+      case 0xbe: return RETROK_PERIOD;
+      case 0xbf: return RETROK_SLASH;
+      case 0xc0: return RETROK_BACKQUOTE;
+      case 0xdb: return RETROK_LEFTBRACKET;
+      case 0xdc: return RETROK_BACKSLASH;
+      case 0xdd: return RETROK_RIGHTBRACKET;
+      case 0xde: return RETROK_QUOTE;
+      case 0xe2: return RETROK_LESS;
+   }
+   return RETROK_UNKNOWN;
+}
+
+/* Intercept before DialogBox handles Tab navigation, Enter or Escape. The
+ * hook belongs only to this UI thread and is removed when the dialog closes. */
+static LRESULT CALLBACK dgtm_keyboard_hook(int code, WPARAM wp, LPARAM lp)
+{
+   MSG *message = (MSG *)lp;
+   dgtm_dialog_t *dialog = dgtm_active;
+   if (code >= 0 && wp == PM_REMOVE && dialog &&
+       (message->hwnd == dialog->panel.window || IsChild(dialog->panel.window, message->hwnd)))
+   {
+      bool down = message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN;
+      bool up = message->message == WM_KEYUP || message->message == WM_SYSKEYUP;
+      if ((down || up) && (dialog->capture_mode || dialog->consumed_key == message->wParam))
+      {
+         if (down && dialog->capture_mode && !(message->lParam & (1L << 30)))
+         {
+            enum retro_key key = dgtm_keyboard_key((unsigned)message->wParam, message->lParam);
+            dialog->consumed_key = (unsigned)message->wParam;
+            if (key == RETROK_ESCAPE) dgtm_stop_capture(dialog);
+            else if (dialog->capture_mode == 1 && key != RETROK_UNKNOWN)
+            {
+               dialog->mapping.binds[dialog->port][dialog->row].key = key;
+               dgtm_stop_capture(dialog);
+            }
+         }
+         if (up && dialog->consumed_key == message->wParam) dialog->consumed_key = 0;
+         message->message = WM_NULL;
+      }
+   }
+   return CallNextHookEx(NULL, code, wp, lp);
+}
+
+static INT_PTR CALLBACK dgtm_proc(HWND window, UINT message, WPARAM wp, LPARAM lp)
+{
+   dgtm_dialog_t *dialog = (dgtm_dialog_t *)GetWindowLongPtr(window, DWLP_USER);
+   if (message == WM_INITDIALOG)
+   {
+      unsigned port, row;
+      char text[128];
+      HWND control;
+      HDC dc = GetDC(window);
+      RECT rect = {0, 0, 720, 510};
+      dialog = (dgtm_dialog_t *)lp;
+      SetWindowLongPtr(window, DWLP_USER, lp);
+      dialog->panel.window = window;
+      dialog->panel.dpi = GetDeviceCaps(dc, LOGPIXELSX);
+      ReleaseDC(window, dc);
+      rect.right = MulDiv(720, dialog->panel.dpi, 96);
+      rect.bottom = MulDiv(510, dialog->panel.dpi, 96);
+      dialog->panel.font = (HFONT)GetStockObject(DEFAULT_GUI_FONT);
+      AdjustWindowRectEx(&rect, GetWindowLong(window, GWL_STYLE), FALSE, GetWindowLong(window, GWL_EXSTYLE));
+      SetWindowPos(window, NULL, 0, 0, rect.right - rect.left, rect.bottom - rect.top, SWP_NOMOVE | SWP_NOZORDER);
+      dgtw_text(window, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE));
+      control = dgtw_control(&dialog->panel, L"STATIC", L"", 0, 16, 12, 685, 42, 0);
+      dgtw_text(control, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CAPTURE_HINT));
+      control = dgtw_control(&dialog->panel, L"COMBOBOX", L"", WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 16, 58, 270, 240, DGTM_PORT);
+      for (port = 0; port < MAX_USERS; port++)
+      {
+         snprintf(text, sizeof(text), msg_hash_to_str(MENU_ENUM_LABEL_VALUE_INPUT_USER_BINDS), port + 1);
+         dgtm_combo_add(control, text, port);
+      }
+      SendMessageW(control, CB_SETCURSEL, 0, 0);
+      control = dgtw_control(&dialog->panel, L"LISTBOX", L"", WS_BORDER | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 16, 94, 270, 350, DGTM_ROWS);
+      for (row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+         dgtw_add(control, desktop_mapping_label(row));
+      SendMessageW(control, LB_SETCURSEL, 0, 0);
+      control = dgtw_control(&dialog->panel, L"STATIC", L"", 0, 310, 104, 380, 24, 0);
+      dgtw_text(control, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_KEYBOARD));
+      dgtw_control(&dialog->panel, L"BUTTON", L"", WS_TABSTOP, 310, 136, 328, 32, DGTM_KEY);
+      dgtw_control(&dialog->panel, L"BUTTON", L"\u00d7", WS_TABSTOP, 650, 136, 40, 32, DGTM_RESET_KEY);
+      control = dgtw_control(&dialog->panel, L"STATIC", L"", 0, 310, 190, 380, 24, 0);
+      dgtw_text(control, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_GAMEPAD));
+      dgtw_control(&dialog->panel, L"BUTTON", L"", WS_TABSTOP, 310, 222, 328, 32, DGTM_PAD);
+      dgtw_control(&dialog->panel, L"BUTTON", L"\u00d7", WS_TABSTOP, 650, 222, 40, 32, DGTM_RESET_PAD);
+      control = dgtw_control(&dialog->panel, L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON, 446, 464, 120, 30, IDOK);
+      dgtw_text(control, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_SAVE));
+      control = dgtw_control(&dialog->panel, L"BUTTON", L"", WS_TABSTOP, 578, 464, 120, 30, IDCANCEL);
+      dgtw_text(control, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CANCEL));
+      dgtm_fill(dialog);
+      return TRUE;
+   }
+   if (!dialog) return FALSE;
+   if (message == WM_TIMER && wp == 2)
+   {
+      if ((LONG)(GetTickCount() - dialog->capture_deadline) >= 0 ||
+          (dialog->capture_mode == 2 && desktop_mapping_capture_poll(&dialog->capture,
+                &dialog->mapping.binds[dialog->port][dialog->row])))
+         dgtm_stop_capture(dialog);
+      return TRUE;
+   }
+   if (message == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE)
+      dgtm_stop_capture(dialog);
+   if (message == WM_COMMAND)
+   {
+      unsigned id = LOWORD(wp);
+      if ((id == DGTM_KEY || id == DGTM_PAD) && HIWORD(wp) == BN_CLICKED)
+      {
+         dgtm_stop_capture(dialog);
+         dialog->capture_mode = id == DGTM_KEY ? 1 : 2;
+         dialog->capture_deadline = GetTickCount() + 15000;
+         desktop_mapping_capture_begin(&dialog->capture, dialog->port);
+         dgtw_text(GetDlgItem(window, id), msg_hash_to_str(id == DGTM_KEY
+               ? MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_KEY
+               : MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_PAD));
+         SetTimer(window, 2, 16, NULL);
+         return TRUE;
+      }
+      if (id == DGTM_RESET_KEY || id == DGTM_RESET_PAD)
+      {
+         struct retro_keybind *bind = &dialog->mapping.binds[dialog->port][dialog->row];
+         dgtm_stop_capture(dialog);
+         if (id == DGTM_RESET_KEY) bind->key = RETROK_UNKNOWN;
+         else { bind->joykey = NO_BTN; bind->joyaxis = AXIS_NONE; }
+         dgtm_fill(dialog);
+         return TRUE;
+      }
+      if ((id == DGTM_PORT && HIWORD(wp) == CBN_SELCHANGE) ||
+          (id == DGTM_ROWS && HIWORD(wp) == LBN_SELCHANGE))
+      {
+         dgtm_stop_capture(dialog);
+         dialog->port = (unsigned)SendMessageW(GetDlgItem(window, DGTM_PORT), CB_GETCURSEL, 0, 0);
+         dialog->row = (unsigned)SendMessageW(GetDlgItem(window, DGTM_ROWS), LB_GETCURSEL, 0, 0);
+         if (dialog->port >= MAX_USERS) dialog->port = 0;
+         if (dialog->row >= DESKTOP_MAPPING_ROWS) dialog->row = 0;
+         dgtm_fill(dialog);
+         return TRUE;
+      }
+      if (id == IDOK)
+      {
+         dgtm_stop_capture(dialog);
+         if (!desktop_mapping_save(&dialog->mapping))
+         {
+            wchar_t *error = utf8_to_utf16_string_alloc(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_ERROR));
+            MessageBoxW(window, error ? error : L"", L"RetroArch", MB_OK | MB_ICONERROR);
+            free(error);
+            dgtm_fill(dialog);
+            return TRUE;
+         }
+      }
+      if (id == IDOK || id == IDCANCEL)
+      {
+         dgtm_stop_capture(dialog);
+         EndDialog(window, id);
+         return TRUE;
+      }
+   }
+   if (message == WM_CLOSE) { dgtm_stop_capture(dialog); EndDialog(window, IDCANCEL); return TRUE; }
+   return FALSE;
+}
+
+void win32_button_mapping_show(HWND owner)
+{
+   struct { DLGTEMPLATE dialog; WORD menu, window_class, title; } layout;
+   HHOOK hook;
+   dgtm_dialog_t *dialog;
+   if (dgtm_active) return;
+   dialog = (dgtm_dialog_t *)calloc(1, sizeof(*dialog));
+   if (!dialog) return;
+   memset(&layout, 0, sizeof(layout));
+   layout.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
+   layout.dialog.cx = 440;
+   layout.dialog.cy = 310;
+   desktop_mapping_read(&dialog->mapping);
+   dgtm_active = dialog;
+   desktop_mapping_session_begin();
+   hook = SetWindowsHookExW(WH_GETMESSAGE, dgtm_keyboard_hook, NULL, GetCurrentThreadId());
+   DialogBoxIndirectParamW(GetModuleHandle(NULL), &layout.dialog, owner, dgtm_proc, (LPARAM)dialog);
+   if (hook) UnhookWindowsHookEx(hook);
+   dgtm_active = NULL;
+   desktop_mapping_session_end();
+   free(dialog);
+}
+
 #endif

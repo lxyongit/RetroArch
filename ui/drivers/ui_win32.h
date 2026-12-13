@@ -127,7 +127,8 @@ enum
    ID_M_MUTE_TOGGLE,
    ID_M_TOGGLE_DESKTOP,
    ID_M_CHEAT_MANAGER,
-   ID_M_SAVE_MANAGER
+   ID_M_SAVE_MANAGER,
+   ID_M_BUTTON_MAPPING
 };
 
 /* Functions moved from gfx/common/win32_common.c —

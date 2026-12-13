@@ -5,5 +5,6 @@
 @interface RetroArchGameTools : NSObject
 + (void)showCheats;
 + (void)showSaves;
++ (void)showButtonMapping;
 @end
 #endif

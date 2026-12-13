@@ -3983,6 +3983,85 @@ static const struct
    char s_02938696[30];
 #endif
    char s_2dbb6496[40];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS[8];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES[20];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_HINT[16];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_HINT[38];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME[22];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_CHEATS[44];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_THUMBNAIL[18];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_PREVIEW[26];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_UNSAVED[12];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SLOT[23];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SLOT[17];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD[7];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_WRITE[6];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE[8];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE[12];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_ENABLE[8];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OFF[12];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CURRENT_OPTION[16];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY[31];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_TITLE[20];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_TITLE[24];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_CONFIRM[70];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_CONFIRM[98];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CONFIRM[9];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CANCEL[8];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVING[15];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_REQUESTED[39];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETED[23];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVED[21];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_FAILED[81];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_GAME_CHANGED[53];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_READ_ERROR[56];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_WRITE_ERROR[57];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_FORMAT_ERROR[44];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_LOAD_ERROR[32];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_INVALID[49];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_CHANGED[60];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_DISABLED[49];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SAVE[30];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_FAILED[37];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_FAILED[38];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_THUMBNAIL_FAILED[73];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE[38];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_KEYBOARD[9];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_GAMEPAD[11];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CURRENT[17];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AUTO[11];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_BUTTON[12];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AXIS[11];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_HAT[24];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_HINT[97];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_SAVE[6];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CANCEL[8];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_ERROR[144];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_ABOUT[26];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_SERVICES[8];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_HIDE[19];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_HIDE_OTHERS[15];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_SHOW_ALL[13];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_QUIT[18];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_FILE[5];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_OPEN_RECENT[13];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_CLEAR_MENU[14];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_CLOSE[7];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_COMMAND[7];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_MOUSE_OPTIONS[18];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_PATHS[9];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_WINDOW[9];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_MINIMIZE[8];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_ZOOM[13];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_FULLSCREEN[22];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_EXCLUSIVE_FULLSCREEN[42];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_BRING_ALL[27];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_HELP[6];
+   char m_MENU_ENUM_LABEL_VALUE_MACOS_HELP_CONTENTS[19];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CAPTURE_HINT[160];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_KEY[18];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_PAD[39];
+   char m_MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_RESET[24];
 } msg_hash_it_blob =
 {
    "Backend del Servizio AI",
@@ -8691,13 +8770,92 @@ static const struct
    "Disconnessione dal Wi-Fi '%s'",
 #endif
    "Scansione completata delle reti Wi-Fi .",
+   "Trucchi",
+   "Gestione salvataggi",
+   "10 slot (0\342\200\2239)",
+   "Le modifiche vengono applicate subito",
+   "Avvia prima un gioco.",
+   "Nessun trucco disponibile per questo gioco.",
+   "Nessuna miniatura",
+   "Anteprima del salvataggio",
+   "Non salvato",
+   "Salvataggio \302\267 Slot %u",
+   "Vuoto \302\267 Slot %u",
+   "Carica",
+   "Salva",
+   "Elimina",
+   "Sovrascrivi",
+   "Abilita",
+   "Disattivato",
+   "Opzione attuale",
+   "Salvataggio in corso. Attendi.",
+   "Elimina salvataggio",
+   "Sovrascrivi salvataggio",
+   "Eliminare il salvataggio selezionato? Questa azione \303\250 irreversibile.",
+   "Sovrascrivere il salvataggio selezionato con i progressi attuali? Questa azione \303\250 irreversibile.",
+   "Conferma",
+   "Annulla",
+   "Salvataggio\342\200\246",
+   "Caricamento del salvataggio richiesto.",
+   "Salvataggio eliminato.",
+   "Salvataggio salvato.",
+   "Impossibile creare il salvataggio. Consulta il messaggio di errore di RetroArch.",
+   "Il gioco \303\250 cambiato. Seleziona nuovamente uno slot.",
+   "Impossibile leggere cheat.txt nella cartella della ROM.",
+   "Impossibile salvare le definizioni dei trucchi di FBNeo.",
+   "Il formato JSON di cheat.txt non \303\250 valido.",
+   "Impossibile caricare i trucchi.",
+   "Opzione del trucco non valida o non disponibile.",
+   "L\342\200\231elenco dei trucchi \303\250 cambiato. Riapri questa finestra.",
+   "I trucchi non sono abilitati in questa versione.",
+   "Lo slot selezionato \303\250 vuoto.",
+   "Impossibile caricare il salvataggio.",
+   "Impossibile eliminare il salvataggio.",
+   "Salvataggio eliminato, ma non \303\250 stato possibile eliminare la miniatura.",
+   "Mappatura personalizzata dei pulsanti",
+   "Tastiera",
+   "Controller",
+   "Mantieni attuale",
+   "Automatico",
+   "Pulsante %u",
+   "Asse %u %s",
+   "Croce direzionale %u %s",
+   "Le modifiche si applicano a tutti i giochi. Seleziona un giocatore, modifica i pulsanti e salva.",
+   "Salva",
+   "Annulla",
+   "Impossibile salvare la configurazione. Le modifiche non sono state applicate. Controlla il percorso di configurazione e le sostituzioni attive.",
+   "Informazioni su RetroArch",
+   "Servizi",
+   "Nascondi RetroArch",
+   "Nascondi altre",
+   "Mostra tutte",
+   "Esci da RetroArch",
+   "File",
+   "Apri recenti",
+   "Cancella menu",
+   "Chiudi",
+   "Azioni",
+   "Opzioni del mouse",
+   "Percorsi",
+   "Finestra",
+   "Contrai",
+   "Ridimensiona",
+   "Attiva schermo intero",
+   "Attiva/disattiva schermo intero esclusivo",
+   "Porta tutto in primo piano",
+   "Aiuto",
+   "Aiuto di RetroArch",
+   "Fai clic su un\342\200\231assegnazione, poi premi un tasto o pulsante, o muovi un asse. Esc annulla la cattura; termina dopo 15 secondi. Salva applica a tutti i giochi.",
+   "Premi un tasto\342\200\246",
+   "Premi un pulsante o muovi uno stick\342\200\246",
+   "Ripristina assegnazione",
 };
 
 /* Contiguity check: char members have alignment 1, so any
  * compiler that pads this struct fails here instead of
  * misindexing at runtime. */
 typedef char msg_hash_it_blob_check[
-      (sizeof(msg_hash_it_blob) == (183704u
+      (sizeof(msg_hash_it_blob) == (185981u
 #ifdef ANDROID
        + 376u
 #endif
@@ -13070,4 +13228,83 @@ static const uint32_t msg_hash_it_ids[] =
    (uint32_t)MSG_WIFI_DISCONNECT_FROM,
 #endif
    (uint32_t)MSG_WIFI_SCAN_COMPLETE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_HINT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_HINT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_CHEATS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_THUMBNAIL,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_PREVIEW,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_UNSAVED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SLOT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SLOT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_WRITE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_ENABLE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OFF,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CURRENT_OPTION,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_TITLE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_TITLE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_CONFIRM,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_CONFIRM,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CONFIRM,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CANCEL,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVING,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_REQUESTED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_FAILED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_GAME_CHANGED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_READ_ERROR,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_WRITE_ERROR,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_FORMAT_ERROR,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_LOAD_ERROR,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_INVALID,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_CHANGED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_DISABLED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SAVE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_FAILED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_FAILED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_THUMBNAIL_FAILED,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_KEYBOARD,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_GAMEPAD,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CURRENT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AUTO,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_BUTTON,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AXIS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_HAT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_HINT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_SAVE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CANCEL,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_ERROR,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_ABOUT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_SERVICES,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_HIDE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_HIDE_OTHERS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_SHOW_ALL,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_QUIT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_FILE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_OPEN_RECENT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_CLEAR_MENU,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_CLOSE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_COMMAND,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_MOUSE_OPTIONS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_PATHS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_WINDOW,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_MINIMIZE,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_ZOOM,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_FULLSCREEN,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_EXCLUSIVE_FULLSCREEN,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_BRING_ALL,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_HELP,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_MACOS_HELP_CONTENTS,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CAPTURE_HINT,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_KEY,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_PAD,
+   (uint32_t)MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_RESET,
 };

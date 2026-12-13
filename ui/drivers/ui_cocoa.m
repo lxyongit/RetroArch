@@ -84,6 +84,8 @@ typedef struct ui_application_cocoa
 static int waiting_argc;
 static char **waiting_argv;
 
+static void cocoa_refresh_menu_language(void);
+
 #if defined(HAVE_COCOA_METAL) || defined(HAVE_COCOATOUCH)
 extern id<ApplePlatform> apple_platform;
 #elif defined(HAVE_COCOA)
@@ -738,6 +740,13 @@ static ui_application_t ui_application_cocoa = {
    if (rarch_main(waiting_argc, waiting_argv, NULL))
       [[NSApplication sharedApplication] terminate:nil];
 
+   /* Configuration (including user_language) is now available. The native
+    * menu was created before rarch_main(), when the language was English. */
+   cocoa_refresh_menu_language();
+   [[NSRunLoop mainRunLoop] addTimer:[NSTimer timerWithTimeInterval:0.25
+         target:self selector:@selector(refreshMenuLanguage:)
+         userInfo:nil repeats:YES] forMode:NSRunLoopCommonModes];
+
    waiting_argc = 0;
 
 #ifdef HAVE_COCOA_METAL
@@ -1167,6 +1176,11 @@ static void open_document_handler(
 - (void)unloadingCore { }
 - (IBAction)showPreferences:(id)sender { }
 
+- (IBAction)showButtonMapping:(id)sender
+{
+   [RetroArchGameTools showButtonMapping];
+}
+
 - (IBAction)showCheatManager:(id)sender
 {
    [RetroArchGameTools showCheats];
@@ -1177,18 +1191,16 @@ static void open_document_handler(
    [RetroArchGameTools showSaves];
 }
 
-- (void)menuWillOpen:(NSMenu *)menu
+- (void)refreshMenuLanguage:(NSTimer *)timer
 {
-   NSMenuItem *item = [menu itemAtIndex:0];
-   SEL action      = [item action];
+   (void)timer;
+   cocoa_refresh_menu_language();
+}
 
-   if (action == @selector(showCheatManager:) ||
-       action == @selector(showSaveManager:))
-   {
-      /* Finish menu tracking before bringing the manager window forward. */
-      [menu cancelTracking];
-      [self performSelector:action withObject:item afterDelay:0];
-   }
+- (void)menuNeedsUpdate:(NSMenu *)menu
+{
+   (void)menu;
+   cocoa_refresh_menu_language();
 }
 
 - (IBAction)showCoresDirectory:(id)sender
@@ -1287,8 +1299,8 @@ static NSMenuItem *cocoa_game_tools_menu_item(NSString *title,
          @"", 0, nil, 0);
    NSMenu *menu = [[NSMenu alloc] initWithTitle:title];
 
-   /* AppKit menu bar entries own submenus. Open the manager when this
-    * submenu starts tracking, without requiring another menu selection. */
+   /* Use the submenu's explicit action. Opening a submenu must never queue
+    * a modal window: AppKit can resume tracking when that window closes. */
    [menu addItem:cocoa_menu_item_with_action(title,
          action, @"", 0, delegate, 0)];
    [menu setDelegate:delegate];
@@ -1497,6 +1509,104 @@ static NSMenu *cocoa_create_help_menu(void)
    return menu;
 }
 
+static unsigned cocoa_menu_language = (unsigned)-1;
+
+static const struct
+{
+   const char *title;
+   enum msg_hash_enums message;
+} cocoa_menu_messages[] = {
+   { "About RetroArch", MENU_ENUM_LABEL_VALUE_MACOS_ABOUT },
+   { "Services", MENU_ENUM_LABEL_VALUE_MACOS_SERVICES },
+   { "Hide RetroArch", MENU_ENUM_LABEL_VALUE_MACOS_HIDE },
+   { "Hide Others", MENU_ENUM_LABEL_VALUE_MACOS_HIDE_OTHERS },
+   { "Show All", MENU_ENUM_LABEL_VALUE_MACOS_SHOW_ALL },
+   { "Quit RetroArch", MENU_ENUM_LABEL_VALUE_MACOS_QUIT },
+   { "File", MENU_ENUM_LABEL_VALUE_MACOS_FILE },
+   { "Open Recent", MENU_ENUM_LABEL_VALUE_MACOS_OPEN_RECENT },
+   { "Clear Menu", MENU_ENUM_LABEL_VALUE_MACOS_CLEAR_MENU },
+   { "Close", MENU_ENUM_LABEL_VALUE_MACOS_CLOSE },
+   { "Command", MENU_ENUM_LABEL_VALUE_MACOS_COMMAND },
+   { "Mouse Options", MENU_ENUM_LABEL_VALUE_MACOS_MOUSE_OPTIONS },
+   { "Paths", MENU_ENUM_LABEL_VALUE_MACOS_PATHS },
+   { "Window", MENU_ENUM_LABEL_VALUE_MACOS_WINDOW },
+   { "Minimize", MENU_ENUM_LABEL_VALUE_MACOS_MINIMIZE },
+   { "Zoom", MENU_ENUM_LABEL_VALUE_MACOS_ZOOM },
+   { "Enter Full Screen", MENU_ENUM_LABEL_VALUE_MACOS_FULLSCREEN },
+   { "Toggle Exclusive Full Screen", MENU_ENUM_LABEL_VALUE_MACOS_EXCLUSIVE_FULLSCREEN },
+   { "Bring All to Front", MENU_ENUM_LABEL_VALUE_MACOS_BRING_ALL },
+   { "Help", MENU_ENUM_LABEL_VALUE_MACOS_HELP },
+   { "RetroArch Help", MENU_ENUM_LABEL_VALUE_MACOS_HELP_CONTENTS },
+   { "Load Core...", MENU_ENUM_LABEL_VALUE_CORE_LIST },
+   { "Load Content...", MENU_ENUM_LABEL_VALUE_LOAD_CONTENT_LIST },
+   { "Audio Options", MENU_ENUM_LABEL_VALUE_AUDIO_SETTINGS },
+   { "Mute Toggle", MENU_ENUM_LABEL_VALUE_INPUT_META_MUTE },
+   { "Disk Options", MENU_ENUM_LABEL_VALUE_DISK_OPTIONS },
+   { "Cycle Tray", MENU_ENUM_LABEL_VALUE_INPUT_META_DISK_EJECT_TOGGLE },
+   { "Next Disk", MENU_ENUM_LABEL_VALUE_INPUT_META_DISK_NEXT },
+   { "Previous Disk", MENU_ENUM_LABEL_VALUE_INPUT_META_DISK_PREV },
+   { "Mouse Grab Toggle", MENU_ENUM_LABEL_VALUE_INPUT_META_GRAB_MOUSE_TOGGLE },
+   { "Save State Options", MENU_ENUM_LABEL_VALUE_SAVESTATE_LIST },
+   { "Load State", MENU_ENUM_LABEL_VALUE_LOAD_STATE },
+   { "Save State", MENU_ENUM_LABEL_VALUE_SAVE_STATE },
+   { "Reset", MENU_ENUM_LABEL_VALUE_RESTART_CONTENT },
+   { "Menu Toggle", MENU_ENUM_LABEL_VALUE_INPUT_META_MENU_TOGGLE },
+   { "Pause Toggle", MENU_ENUM_LABEL_VALUE_INPUT_META_PAUSE_TOGGLE },
+   { "Take Screenshot", MENU_ENUM_LABEL_VALUE_INPUT_META_SCREENSHOT },
+   { "Core Directory", MENU_ENUM_LABEL_VALUE_LIBRETRO_DIR_PATH },
+   { "Windowed Scale", MENU_ENUM_LABEL_VALUE_VIDEO_SCALE },
+   { "Cheats", MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS },
+   { "Save Manager", MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES },
+   { "Custom Button Mapping", MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE },
+};
+
+static void cocoa_localize_menu(NSMenu *menu, bool bind_messages)
+{
+   for (NSMenuItem *item in [menu itemArray])
+   {
+      NSMenu *submenu = [item submenu];
+      id represented = [item representedObject];
+      NSNumber *message = [represented isKindOfClass:[NSDictionary class]]
+            ? [represented objectForKey:@"RetroArchMenuMessage"] : nil;
+      if (!represented && bind_messages)
+      {
+         NSString *title = [[item title] length] ? [item title] : [submenu title];
+         for (unsigned i = 0; i < sizeof(cocoa_menu_messages) / sizeof(cocoa_menu_messages[0]); i++)
+         {
+            const char *translated = msg_hash_to_str(cocoa_menu_messages[i].message);
+            if ([title isEqualToString:[NSString stringWithUTF8String:cocoa_menu_messages[i].title]] ||
+                [title isEqualToString:[NSString stringWithUTF8String:translated]])
+            {
+               message = [NSNumber numberWithUnsignedInt:cocoa_menu_messages[i].message];
+               [item setRepresentedObject:[NSDictionary dictionaryWithObject:message
+                     forKey:@"RetroArchMenuMessage"]];
+               break;
+            }
+         }
+      }
+      if ([message isKindOfClass:[NSNumber class]])
+      {
+         NSString *title = [NSString stringWithUTF8String:
+               msg_hash_to_str((enum msg_hash_enums)[message unsignedIntValue])];
+         [item setTitle:title];
+         if (submenu) [submenu setTitle:title];
+      }
+      if (submenu) cocoa_localize_menu(submenu, bind_messages);
+   }
+}
+
+static void cocoa_refresh_menu_language(void)
+{
+   unsigned language = *msg_hash_get_uint(MSG_HASH_USER_LANGUAGE);
+   if (cocoa_menu_language != language && [NSApp mainMenu])
+   {
+      /* Bind only our original items; recent documents and system-added
+       * menu items keep their own titles and represented objects. */
+      cocoa_localize_menu([NSApp mainMenu], cocoa_menu_language == (unsigned)-1);
+      cocoa_menu_language = language;
+   }
+}
+
 static void cocoa_create_menu_bar(id delegate)
 {
    NSMenu *menubar = [[NSMenu alloc] init];
@@ -1522,11 +1632,15 @@ static void cocoa_create_menu_bar(id delegate)
    [menubar addItem:item];
    RARCH_RELEASE(item);
 
-   /* Game tools sit beside Command and open their windows directly. */
-   [menubar addItem:cocoa_game_tools_menu_item(@"金手指",
+   /* Game tools sit beside Command; their submenu actions open native windows. */
+   [menubar addItem:cocoa_game_tools_menu_item([NSString stringWithUTF8String:msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS)],
          @selector(showCheatManager:), delegate)];
-   [menubar addItem:cocoa_game_tools_menu_item(@"存档管理",
+   [menubar addItem:cocoa_game_tools_menu_item([NSString stringWithUTF8String:msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES)],
          @selector(showSaveManager:), delegate)];
+
+   [menubar addItem:cocoa_game_tools_menu_item(
+         [NSString stringWithUTF8String:msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE)],
+         @selector(showButtonMapping:), delegate)];
 
    /* Paths menu */
    item = [[NSMenuItem alloc] init];
@@ -1547,6 +1661,8 @@ static void cocoa_create_menu_bar(id delegate)
    RARCH_RELEASE(item);
 
    [NSApp setMainMenu:menubar];
+   cocoa_menu_language = (unsigned)-1;
+   cocoa_refresh_menu_language();
    RARCH_RELEASE(menubar);
 }
 

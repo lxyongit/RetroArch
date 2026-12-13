@@ -6143,6 +6143,15 @@ static enum runloop_state_enum runloop_check_state(
 
    input_driver_collect_system_input(input_st, settings, &current_bits);
 
+   /* Native mapping dialogs poll raw devices themselves. Keep those presses
+    * out of game input, menu navigation, combos and global hotkeys. */
+   if (input_st->flags & INP_FLAG_NATIVE_BINDING)
+   {
+      BIT256_CLEAR_ALL_PTR(&current_bits);
+      input_st->flags |= INP_FLAG_BLOCK_LIBRETRO_INPUT | INP_FLAG_BLOCK_HOTKEY;
+      input_st->flags &= ~(INP_FLAG_MENU_PRESS_PENDING | INP_FLAG_MENU_PRESS_CANCEL);
+   }
+
 #ifdef HAVE_MENU
    last_input                       = current_bits;
    if (     menu_toggle_gamepad_combo != INPUT_COMBO_NONE

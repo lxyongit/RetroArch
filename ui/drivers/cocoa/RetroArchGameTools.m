@@ -1,8 +1,11 @@
 /* RetroArch native game panels. Licensed under GPLv3 or later. */
 #import "RetroArchGameTools.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <defines/cocoa_defines.h>
 #include "../../desktop_game_tools.h"
+#include "../../../input/input_keymaps.h"
+#include "../../../input/drivers/cocoa_input.h"
 
 @interface RAGameToolsDocument : NSView
 @end
@@ -10,9 +13,59 @@
 - (BOOL)isFlipped { return YES; }
 @end
 
+/* First-responder capture consumes keys before AppKit can activate a default
+ * button or run a menu shortcut. It also receives modifier-only presses. */
+@interface RAMappingButton : NSButton
+{
+   BOOL _listening;
+}
+- (void)setListening:(BOOL)listening;
+@end
+@implementation RAMappingButton
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { (void)event; return YES; }
+- (void)setListening:(BOOL)listening { _listening = listening; }
+- (void)keyDown:(NSEvent *)event
+{
+   if ([event isARepeat]) return;
+   if (_listening)
+      [[self target] performSelector:@selector(mappingKeyEvent:) withObject:event];
+   else [super keyDown:event];
+}
+- (void)flagsChanged:(NSEvent *)event
+{
+   if (_listening)
+      [[self target] performSelector:@selector(mappingKeyEvent:) withObject:event];
+   else [super flagsChanged:event];
+}
+@end
+
+@interface RAMappingPanel : NSPanel
+@end
+@implementation RAMappingPanel
+- (void)cancelOperation:(id)sender
+{
+   [[self delegate] performSelector:@selector(cancelMapping:) withObject:sender];
+}
+@end
+
 /* Keep the ivars in a subclass so old Obj-C runtimes can build these panels. */
 @interface RAGameToolsController : RetroArchGameTools
 {
+   desktop_button_mapping_t _mapping;
+   NSPopUpButton *_mappingPort;
+   RAMappingButton *_mappingKeys[DESKTOP_MAPPING_ROWS];
+   RAMappingButton *_mappingPads[DESKTOP_MAPPING_ROWS];
+   RAMappingButton *_mappingListener;
+   desktop_mapping_capture_t _mappingCapture;
+   NSTimer *_mappingTimer;
+   id _mappingMonitor;
+   NSTimeInterval _mappingDeadline;
+   unsigned _mappingRow;
+   BOOL _mappingKeyboard;
+   unsigned _mappingPlayer;
+   BOOL _mappingOpen;
+   NSPanel *_mappingPanel;
    NSPanel *_cheatPanel;
    NSPanel *_savePanel;
    NSView *_cheatRows;
@@ -28,6 +81,17 @@
    NSTimeInterval _pendingModified;
    NSTimeInterval _pendingDeadline;
 }
+- (void)openButtonMapping;
+- (void)saveMapping:(id)sender;
+- (void)cancelMapping:(id)sender;
+- (void)windowWillClose:(NSNotification *)notification;
+- (void)mappingPortChanged:(id)sender;
+- (void)stopMappingCapture;
+- (void)beginMappingCapture:(id)sender;
+- (void)resetMapping:(id)sender;
+- (void)mappingKeyEvent:(NSEvent *)event;
+- (void)pollMappingCapture:(NSTimer *)timer;
+- (void)fillMappingControls;
 - (void)openCheats;
 - (void)openSaves;
 - (void)refreshCheats;
@@ -51,6 +115,11 @@ static NSString *rat_string(const char *text)
 {
    NSString *result = text ? [NSString stringWithUTF8String:text] : nil;
    return result ? result : @"";
+}
+
+static NSString *rat_text(enum msg_hash_enums message)
+{
+   return rat_string(msg_hash_to_str(message));
 }
 
 static NSTextField *rat_label(NSView *parent, NSString *text, NSRect frame)
@@ -89,6 +158,7 @@ static NSTimeInterval rat_modified(const char *path)
       tools = [[RAGameToolsController alloc] init];
    return tools;
 }
++ (void)showButtonMapping { [[self sharedTools] openButtonMapping]; }
 + (void)showCheats { [[self sharedTools] openCheats]; }
 + (void)showSaves { [[self sharedTools] openSaves]; }
 @end
@@ -106,6 +176,274 @@ static NSTimeInterval rat_modified(const char *path)
       [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
    }
    return self;
+}
+
+- (void)fillMappingControls
+{
+   for (unsigned row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+   {
+      char current[256];
+      const struct retro_keybind *bind = &_mapping.binds[_mappingPlayer][row];
+      desktop_mapping_key_name(bind->key, current, sizeof(current));
+      [_mappingKeys[row] setTitle:rat_string(current)];
+      desktop_mapping_current_name(_mappingPlayer, row, bind, current, sizeof(current));
+      [_mappingPads[row] setTitle:rat_string(current)];
+   }
+}
+
+- (void)stopMappingCapture
+{
+#if defined(MAC_OS_X_VERSION_10_6)
+   if (_mappingMonitor) [NSEvent removeMonitor:_mappingMonitor];
+   _mappingMonitor = nil;
+#endif
+   [_mappingTimer invalidate];
+   RARCH_RELEASE(_mappingTimer);
+   _mappingTimer = nil;
+   [_mappingListener setListening:NO];
+   _mappingListener = nil;
+   [self fillMappingControls];
+}
+
+- (void)beginMappingCapture:(id)sender
+{
+   /* Controller-driven activation of the focused button must not restart
+    * capture and turn the very press we want into a new baseline. */
+   if (_mappingListener == sender) return;
+   if (_mappingListener)
+   {
+      NSEventType type = [[NSApp currentEvent] type];
+      if (type != NSLeftMouseDown && type != NSLeftMouseUp) return;
+   }
+   [self stopMappingCapture];
+   _mappingRow = (unsigned)[sender tag];
+   _mappingKeyboard = sender == _mappingKeys[_mappingRow];
+   _mappingListener = sender;
+   [_mappingListener setListening:YES];
+   [_mappingListener setTitle:rat_text(_mappingKeyboard
+         ? MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_KEY
+         : MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_WAIT_PAD)];
+   [[sender window] makeFirstResponder:sender];
+#if defined(MAC_OS_X_VERSION_10_6)
+   /* A local monitor runs before menu equivalents and default alert buttons,
+    * allowing Tab, Return and modifier keys to be recorded literally. */
+   _mappingMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:
+         NSKeyDownMask | NSKeyUpMask | NSFlagsChangedMask handler:^NSEvent *(NSEvent *event) {
+      if (_mappingListener && [_mappingPanel isVisible] && [NSApp isActive])
+      {
+         if ([event type] == NSFlagsChanged ||
+             ([event type] == NSKeyDown && ![event isARepeat]))
+            [self mappingKeyEvent:event];
+         return nil;
+      }
+      return event;
+   }];
+#endif
+   desktop_mapping_capture_begin(&_mappingCapture, _mappingPlayer);
+   _mappingDeadline = [NSDate timeIntervalSinceReferenceDate] + 15;
+   _mappingTimer = [[NSTimer alloc] initWithFireDate:[NSDate date]
+         interval:0.016 target:self selector:@selector(pollMappingCapture:)
+         userInfo:nil repeats:YES];
+   [[NSRunLoop mainRunLoop] addTimer:_mappingTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)mappingKeyEvent:(NSEvent *)event
+{
+   if (!_mappingListener) return;
+   /* Some controllers also emit navigation key events. Read their physical
+    * state first, before interpreting a synthesized Escape/Return event. */
+   if (!_mappingKeyboard && desktop_mapping_capture_poll(&_mappingCapture,
+         &_mapping.binds[_mappingPlayer][_mappingRow]))
+   {
+      [self stopMappingCapture];
+      return;
+   }
+   const struct rarch_key_map *map = rarch_key_map_apple_hid;
+   unsigned hid = cocoa_input_keycode_to_hid([event keyCode]);
+   enum retro_key key = RETROK_UNKNOWN;
+   for (; map->rk != RETROK_UNKNOWN; map++)
+      if (map->sym == hid) { key = map->rk; break; }
+   if ([event type] == NSFlagsChanged)
+   {
+      NSUInteger mask = 0;
+      switch (key)
+      {
+         case RETROK_LSHIFT: case RETROK_RSHIFT: mask = NSShiftKeyMask; break;
+         case RETROK_LCTRL: case RETROK_RCTRL: mask = NSControlKeyMask; break;
+         case RETROK_LALT: case RETROK_RALT: mask = NSAlternateKeyMask; break;
+         case RETROK_LMETA: case RETROK_RMETA: case RETROK_LSUPER: case RETROK_RSUPER:
+            mask = NSCommandKeyMask; break;
+         case RETROK_CAPSLOCK: mask = NSAlphaShiftKeyMask; break;
+         default: break;
+      }
+      if (!mask || !([event modifierFlags] & mask)) return;
+   }
+   if (key == RETROK_ESCAPE) { [self stopMappingCapture]; return; }
+   if (!_mappingKeyboard || key == RETROK_UNKNOWN) return;
+   _mapping.binds[_mappingPlayer][_mappingRow].key = key;
+   [self stopMappingCapture];
+}
+
+- (void)pollMappingCapture:(NSTimer *)timer
+{
+   (void)timer;
+   if (!_mappingListener) return;
+   if (![NSApp isActive] || ![_mappingPanel isVisible])
+   {
+      [self stopMappingCapture];
+      return;
+   }
+   if ([NSDate timeIntervalSinceReferenceDate] >= _mappingDeadline ||
+       (!_mappingKeyboard && desktop_mapping_capture_poll(&_mappingCapture,
+             &_mapping.binds[_mappingPlayer][_mappingRow])))
+      [self stopMappingCapture];
+}
+
+- (void)resetMapping:(id)sender
+{
+   [self stopMappingCapture];
+   unsigned tag = (unsigned)[sender tag];
+   struct retro_keybind *bind = &_mapping.binds[_mappingPlayer][tag / 2];
+   if (tag % 2) { bind->joykey = NO_BTN; bind->joyaxis = AXIS_NONE; }
+   else bind->key = RETROK_UNKNOWN;
+   [self fillMappingControls];
+}
+
+- (void)mappingPortChanged:(id)sender
+{
+   [self stopMappingCapture];
+   _mappingPlayer = (unsigned)[_mappingPort indexOfSelectedItem];
+   [self fillMappingControls];
+}
+
+- (void)openButtonMapping
+{
+   if (_mappingOpen)
+   {
+      [_mappingPanel makeKeyAndOrderFront:nil];
+      return;
+   }
+   _mappingOpen = YES;
+   desktop_mapping_session_begin();
+   /* Keep the normal application run loop running. The HID manager and MFi
+    * controller callbacks must continue delivering states while we listen. */
+   _mappingPanel = [[RAMappingPanel alloc] initWithContentRect:NSMakeRect(0, 0, 760, 580)
+         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+         backing:NSBackingStoreBuffered defer:NO];
+   [_mappingPanel setTitle:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE)];
+   [_mappingPanel setReleasedWhenClosed:NO];
+   [_mappingPanel setHidesOnDeactivate:NO];
+   [_mappingPanel setFloatingPanel:YES];
+   [_mappingPanel setDelegate:(id)self];
+   NSView *content = [_mappingPanel contentView];
+   NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(20, 60, 720, 450)];
+   NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 720, 400)];
+   NSView *rows = [[RAGameToolsDocument alloc] initWithFrame:NSMakeRect(0, 0, 700, DESKTOP_MAPPING_ROWS * 30)];
+   desktop_mapping_read(&_mapping);
+   _mappingPlayer = 0;
+   rat_label(content, rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CAPTURE_HINT),
+         NSMakeRect(20, 520, 720, 48));
+   _mappingPort = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 418, 210, 26) pullsDown:NO];
+   for (unsigned port = 0; port < MAX_USERS; port++)
+   {
+      char title[128];
+      snprintf(title, sizeof(title), msg_hash_to_str(MENU_ENUM_LABEL_VALUE_INPUT_USER_BINDS), port + 1);
+      [_mappingPort addItemWithTitle:rat_string(title)];
+   }
+   [_mappingPort setTarget:self];
+   [_mappingPort setAction:@selector(mappingPortChanged:)];
+   [view addSubview:_mappingPort];
+   rat_label(view, rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_KEYBOARD), NSMakeRect(240, 420, 180, 22));
+   rat_label(view, rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_GAMEPAD), NSMakeRect(440, 420, 230, 22));
+   for (unsigned row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+   {
+      rat_label(rows, rat_string(desktop_mapping_label(row)), NSMakeRect(0, row * 30 + 4, 235, 22));
+      _mappingKeys[row] = [[RAMappingButton alloc] initWithFrame:NSMakeRect(240, row * 30, 156, 26)];
+      _mappingPads[row] = [[RAMappingButton alloc] initWithFrame:NSMakeRect(440, row * 30, 216, 26)];
+      for (unsigned column = 0; column < 2; column++)
+      {
+         RAMappingButton *button = column ? _mappingPads[row] : _mappingKeys[row];
+         [button setTag:row];
+         [button setBezelStyle:NSRoundedBezelStyle];
+         [button setFont:[NSFont systemFontOfSize:11]];
+         [button setTarget:self];
+         [button setAction:@selector(beginMappingCapture:)];
+         NSButton *reset = [[NSButton alloc] initWithFrame:NSMakeRect(column ? 660 : 400, row * 30, 28, 26)];
+         [reset setTitle:@"×"];
+         [reset setToolTip:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_RESET)];
+         [reset setTag:row * 2 + column];
+         [reset setTarget:self];
+         [reset setAction:@selector(resetMapping:)];
+         [rows addSubview:reset];
+         RARCH_RELEASE(reset);
+      }
+      [rows addSubview:_mappingKeys[row]];
+      [rows addSubview:_mappingPads[row]];
+   }
+   [self fillMappingControls];
+   [scroll setDocumentView:rows];
+   [scroll setHasVerticalScroller:YES];
+   [view addSubview:scroll];
+   [content addSubview:view];
+   for (unsigned action = 0; action < 2; action++)
+   {
+      NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(480 + action * 130, 16, 120, 30)];
+      [button setTitle:rat_text(action ? MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CANCEL
+            : MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_SAVE)];
+      [button setBezelStyle:NSRoundedBezelStyle];
+      [button setTarget:self];
+      [button setAction:action ? @selector(cancelMapping:) : @selector(saveMapping:)];
+      if (!action) [button setKeyEquivalent:@"\r"];
+      [content addSubview:button];
+      RARCH_RELEASE(button);
+   }
+   RARCH_RELEASE(rows);
+   RARCH_RELEASE(scroll);
+   RARCH_RELEASE(view);
+   [_mappingPanel center];
+   [_mappingPanel makeKeyAndOrderFront:nil];
+}
+
+- (void)saveMapping:(id)sender
+{
+   (void)sender;
+   [self stopMappingCapture];
+   if (!desktop_mapping_save(&_mapping))
+   {
+      NSAlert *error = [[NSAlert alloc] init];
+      [error setMessageText:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_ERROR)];
+      [error runModal];
+      RARCH_RELEASE(error);
+      return;
+   }
+   [_mappingPanel close];
+}
+
+- (void)cancelMapping:(id)sender
+{
+   (void)sender;
+   [_mappingPanel close];
+}
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+   if ([notification object] != _mappingPanel) return;
+   [self stopMappingCapture];
+   for (unsigned row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+   {
+      RARCH_RELEASE(_mappingKeys[row]);
+      RARCH_RELEASE(_mappingPads[row]);
+      _mappingKeys[row] = nil;
+      _mappingPads[row] = nil;
+   }
+   RARCH_RELEASE(_mappingPort);
+   _mappingPort = nil;
+   NSPanel *panel = _mappingPanel;
+   [panel setDelegate:nil];
+   _mappingPanel = nil;
+   desktop_mapping_session_end();
+   _mappingOpen = NO;
+   RARCH_AUTORELEASE(panel);
 }
 
 - (NSPanel *)makePanel:(NSString *)title saves:(BOOL)saves
@@ -130,8 +468,8 @@ static NSTimeInterval rat_modified(const char *path)
 #endif
    heading = rat_label(content, title, NSMakeRect(20, 452, 240, 26));
    [heading setFont:[NSFont boldSystemFontOfSize:18]];
-   rat_label(content, [title isEqualToString:@"存档管理"]
-         ? @"固定 10 个槽位（0–9）" : @"修改后立即在游戏中生效",
+   rat_label(content, saves
+         ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_HINT) : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_HINT),
          NSMakeRect(340, 454, 276, 20));
    status = rat_label(content, @"", NSMakeRect(20, 426, 596, 20));
    [status setTextColor:[NSColor disabledControlTextColor]];
@@ -159,7 +497,7 @@ static NSTimeInterval rat_modified(const char *path)
 - (void)openCheats
 {
    if (!_cheatPanel)
-      _cheatPanel = [self makePanel:@"金手指" saves:NO];
+      _cheatPanel = [self makePanel:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS) saves:NO];
    [self refreshCheats];
    [_cheatPanel makeKeyAndOrderFront:nil];
    [_cheatPanel orderFrontRegardless];
@@ -168,7 +506,7 @@ static NSTimeInterval rat_modified(const char *path)
 - (void)openSaves
 {
    if (!_savePanel)
-      _savePanel = [self makePanel:@"存档管理" saves:YES];
+      _savePanel = [self makePanel:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES) saves:YES];
    [self refreshSaves];
    [_savePanel makeKeyAndOrderFront:nil];
    [_savePanel orderFrontRegardless];
@@ -182,9 +520,9 @@ static NSTimeInterval rat_modified(const char *path)
    _cheatsRunning = desktop_game_tools_running();
    rat_clear_rows(_cheatRows);
    [_cheatStatus setStringValue:!desktop_game_tools_running()
-         ? @"请先启动游戏后再管理金手指。"
+         ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME)
          : (*desktop_game_tools_cheat_error() ? rat_string(desktop_game_tools_cheat_error())
-            : (count ? @"" : @"当前游戏没有可用金手指。"))];
+            : (count ? @"" : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_CHEATS)))];
    for (i = 0; i < count; i++)
    {
       NSView *row = [[NSView alloc] initWithFrame:NSMakeRect(0, i * 50, 578, 48)];
@@ -194,7 +532,7 @@ static NSTimeInterval rat_modified(const char *path)
          size_t j;
          NSPopUpButton *picker = [[NSPopUpButton alloc]
                initWithFrame:NSMakeRect(350, 9, 210, 28) pullsDown:NO];
-         [picker addItemWithTitle:@"关闭"];
+         [picker addItemWithTitle:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OFF)];
          for (j = 0; j < cheats[i].num_options; j++)
             [picker addItemWithTitle:rat_string(cheats[i].options[j].name)];
          [picker selectItemAtIndex:cheats[i].enabled ? cheats[i].selected + 1 : 0];
@@ -208,7 +546,7 @@ static NSTimeInterval rat_modified(const char *path)
       {
          NSButton *toggle = [[NSButton alloc] initWithFrame:NSMakeRect(482, 9, 78, 28)];
          [toggle setButtonType:NSSwitchButton];
-         [toggle setTitle:@"启用"];
+         [toggle setTitle:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_ENABLE)];
          [toggle setState:cheats[i].enabled ? NSOnState : NSOffState];
          [toggle setTag:(NSInteger)i];
          [toggle setTarget:self];
@@ -252,7 +590,7 @@ static NSTimeInterval rat_modified(const char *path)
    [_saveStatus setStringValue:@""];
    if (!desktop_game_tools_running())
    {
-      [_saveStatus setStringValue:@"请先启动游戏后再管理存档。"];
+      [_saveStatus setStringValue:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME)];
       [_saveRows setFrameSize:NSMakeSize(578, 1)];
       RARCH_RELEASE(formatter);
       return;
@@ -277,19 +615,20 @@ static NSTimeInterval rat_modified(const char *path)
       RARCH_RELEASE(image);
       RARCH_RELEASE(preview);
       if (!image)
-         rat_label(row, @"暂无缩略图", NSMakeRect(14, 27, 98, 22));
+         rat_label(row, rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_NO_THUMBNAIL), NSMakeRect(14, 27, 98, 22));
       rat_label(row, [NSString stringWithFormat:state.exists
-            ? @"即时存档 · 槽位 %u" : @"空槽位 · 槽位 %u", slot], NSMakeRect(124, 43, 230, 20));
+            ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SLOT)
+            : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SLOT), slot], NSMakeRect(124, 43, 170, 20));
       attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:rat_string(state.path) error:NULL];
       modified = [attrs objectForKey:NSFileModificationDate];
-      rat_label(row, modified ? [formatter stringFromDate:modified] : @"未保存",
-            NSMakeRect(124, 20, 230, 20));
+      rat_label(row, modified ? [formatter stringFromDate:modified] : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_UNSAVED),
+            NSMakeRect(124, 20, 170, 20));
       for (action = 0; action < 3; action++)
       {
          NSButton *button = [[NSButton alloc]
-               initWithFrame:NSMakeRect(372 + action * 64, 24, 58, 30)];
-         [button setTitle:action == 0 ? @"读取" : (action == 2
-               ? @"删除" : (state.exists ? @"覆盖" : @"保存"))];
+               initWithFrame:NSMakeRect(300 + action * 90, 24, 84, 30)];
+         [button setTitle:action == 0 ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD) : (action == 2
+               ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE) : (state.exists ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE) : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_WRITE)))];
          [button setBezelStyle:NSRoundedBezelStyle];
          [button setEnabled:!desktop_game_tools_save_busy() &&
                (action == 1 || state.exists)];
@@ -318,7 +657,7 @@ static NSTimeInterval rat_modified(const char *path)
    }
    if (_pendingSlot >= 0)
    {
-      [_saveStatus setStringValue:@"正在保存存档，请稍后再试。"];
+      [_saveStatus setStringValue:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY)];
       return;
    }
    if (!desktop_game_tools_save_slot(slot, &state))
@@ -335,12 +674,12 @@ static NSTimeInterval rat_modified(const char *path)
       confirmation->action     = action;
       confirmation->generation = _saveGeneration;
       _saveAlert = [[NSAlert alloc] init];
-      [_saveAlert setMessageText:action == 2 ? @"删除存档" : @"覆盖存档"];
-      [_saveAlert setInformativeText:[NSString stringWithFormat:action == 2
-            ? @"确认删除槽位 %u 的存档吗？此操作无法撤销。"
-            : @"确认用当前游戏进度覆盖槽位 %u 吗？此操作无法撤销。", slot]];
-      [_saveAlert addButtonWithTitle:@"确认"];
-      [_saveAlert addButtonWithTitle:@"取消"];
+      [_saveAlert setMessageText:action == 2 ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_TITLE) : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_TITLE)];
+      [_saveAlert setInformativeText:rat_string(msg_hash_to_str(action == 2
+            ? MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_CONFIRM
+            : MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_OVERWRITE_CONFIRM))];
+      [_saveAlert addButtonWithTitle:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CONFIRM)];
+      [_saveAlert addButtonWithTitle:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CANCEL)];
       [_saveAlert beginSheetModalForWindow:_savePanel modalDelegate:self
             didEndSelector:@selector(saveAlertDidEnd:returnCode:contextInfo:)
             contextInfo:confirmation];
@@ -361,7 +700,7 @@ static NSTimeInterval rat_modified(const char *path)
          confirmation.generation == desktop_game_tools_generation())
       [self performSaveForSlot:confirmation.slot action:confirmation.action];
    else if (response == NSAlertFirstButtonReturn)
-      [_saveStatus setStringValue:@"当前游戏已切换，请重新选择存档槽位。"];
+      [_saveStatus setStringValue:rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_GAME_CHANGED)];
 }
 
 - (void)performSaveForSlot:(unsigned)slot action:(unsigned)action
@@ -375,8 +714,8 @@ static NSTimeInterval rat_modified(const char *path)
          : (action == 2 ? desktop_game_tools_delete_save(slot)
             : desktop_game_tools_write_save(slot));
    [self refreshSaves];
-   [_saveStatus setStringValue:ok ? (action == 1 ? @"正在保存…"
-         : (action == 0 ? @"已请求读取存档。" : @"已删除存档。"))
+   [_saveStatus setStringValue:ok ? (action == 1 ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVING)
+         : (action == 0 ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_REQUESTED) : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETED)))
          : rat_string(desktop_game_tools_error())];
    if (ok && action == 1)
    {
@@ -409,7 +748,7 @@ static NSTimeInterval rat_modified(const char *path)
             desktop_game_tools_capture_thumbnail((unsigned)_pendingSlot);
          _pendingSlot = -1;
          [self refreshSaves];
-         [_saveStatus setStringValue:updated ? @"已保存存档。" : @"未能创建存档，请查看 RetroArch 的错误提示。"];
+         [_saveStatus setStringValue:updated ? rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVED) : rat_text(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_FAILED)];
       }
    }
 }

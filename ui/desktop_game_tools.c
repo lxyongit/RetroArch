@@ -15,6 +15,8 @@
 #include <string/stdstring.h>
 
 #include "desktop_game_tools.h"
+#include "../input/input_driver.h"
+#include "../input/input_keymaps.h"
 #include "../configuration.h"
 #include "../paths.h"
 #include "../core.h"
@@ -336,7 +338,7 @@ void desktop_game_tools_prepare_content(const char *path)
       return;
    if (filestream_read_file(filename, (void**)&raw, &length) < 0 || !raw)
    {
-      dgt_cheat_fail("无法读取 ROM 同目录下的 cheat.txt。");
+      dgt_cheat_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_READ_ERROR));
       return;
    }
    if (dgt_arcade)
@@ -359,7 +361,7 @@ void desktop_game_tools_prepare_content(const char *path)
       }
       if (!path_mkdir(directory) ||
             !filestream_write_file(filename, separator, length))
-         dgt_cheat_fail("无法保存 FBNeo 金手指定义文件。");
+         dgt_cheat_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_WRITE_ERROR));
    }
    else
    {
@@ -389,7 +391,7 @@ void desktop_game_tools_prepare_content(const char *path)
       if (!valid)
       {
          dgt_free_cheats();
-         dgt_cheat_fail("cheat.txt 的 JSON 格式无效，无法读取金手指。");
+         dgt_cheat_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_FORMAT_ERROR));
       }
       dgt_json_free(root);
       if (parser)
@@ -433,7 +435,7 @@ void desktop_game_tools_init_cheats(void)
    {
       if (!cheat_manager_realloc((unsigned)total, CHEAT_HANDLER_TYPE_EMU))
       {
-         dgt_cheat_fail("无法加载金手指。");
+         dgt_cheat_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_LOAD_ERROR));
          return;
       }
       for (i = 0; i < dgt_count; i++)
@@ -542,20 +544,20 @@ bool desktop_game_tools_set_cheat(size_t index, int choice)
    size_t i;
    dgt_error[0] = '\0';
    if (!desktop_game_tools_running() || index >= dgt_count || !dgt_cheats_ready)
-      return dgt_fail("请先启动游戏后再修改金手指。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME));
    cheat = &dgt_cheats[index];
    if (choice < -1 || (cheat->num_options && choice >= (int)cheat->num_options) ||
          (!cheat->num_options && choice > 0))
-      return dgt_fail("金手指选项无效。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_INVALID));
    if (dgt_arcade)
    {
       core_option_manager_t *manager = runloop_state_get_ptr()->core_options;
       size_t value;
       if (choice >= 0 && !cheat->num_options)
-         return dgt_fail("当前金手指没有可用的启用选项。");
+         return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_INVALID));
       value = choice < 0 ? cheat->off_index : cheat->options[choice].value_index;
       if (!manager || cheat->index >= manager->size)
-         return dgt_fail("当前核心没有可用的金手指选项。");
+         return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_INVALID));
       core_option_manager_set_val(manager, cheat->index, value, true);
       return true;
    }
@@ -563,7 +565,7 @@ bool desktop_game_tools_set_cheat(size_t index, int choice)
    {
       size_t count = cheat->num_options ? cheat->num_options : 1;
       if (!cheat_manager_state.cheats || cheat->index + count > cheat_manager_state.size)
-         return dgt_fail("金手指列表已变化，请重新打开窗口。");
+         return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_CHANGED));
       for (i = 0; i < count; i++)
          cheat_manager_state.cheats[cheat->index + i].state =
                choice >= 0 && (!cheat->num_options || choice == (int)i);
@@ -573,7 +575,7 @@ bool desktop_game_tools_set_cheat(size_t index, int choice)
    }
 #else
    (void)i;
-   return dgt_fail("当前版本未启用金手指功能。");
+   return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEAT_DISABLED));
 #endif
 }
 
@@ -600,12 +602,12 @@ bool desktop_game_tools_write_save(unsigned slot)
    char directory[PATH_MAX_LENGTH];
    dgt_error[0] = '\0';
    if (!desktop_game_tools_save_slot(slot, &state))
-      return dgt_fail("请先启动游戏后再保存存档。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_START_GAME));
    if (desktop_game_tools_save_busy())
-      return dgt_fail("正在保存存档，请稍后再试。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY));
    fill_pathname_basedir(directory, state.path, sizeof(directory));
    if (!path_mkdir(directory) || !content_save_state(state.path, true))
-      return dgt_fail("无法创建即时存档，请确认核心支持存档且游戏正在运行。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVE_FAILED));
    return true;
 }
 
@@ -626,11 +628,11 @@ bool desktop_game_tools_load_save(unsigned slot)
    desktop_save_slot_t state;
    dgt_error[0] = '\0';
    if (!desktop_game_tools_save_slot(slot, &state) || !state.exists)
-      return dgt_fail("选择的槽位还没有存档。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SAVE));
    if (desktop_game_tools_save_busy())
-      return dgt_fail("正在保存存档，请稍后再试。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY));
    if (!command_event_load_state_path(state.path))
-      return dgt_fail("读取存档失败。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_LOAD_FAILED));
    return true;
 }
 
@@ -639,12 +641,226 @@ bool desktop_game_tools_delete_save(unsigned slot)
    desktop_save_slot_t state;
    dgt_error[0] = '\0';
    if (!desktop_game_tools_save_slot(slot, &state) || !state.exists)
-      return dgt_fail("选择的槽位还没有存档。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_EMPTY_SAVE));
    if (desktop_game_tools_save_busy())
-      return dgt_fail("正在保存存档，请稍后再试。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_BUSY));
    if (filestream_delete(state.path) != 0)
-      return dgt_fail("删除存档失败。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_DELETE_FAILED));
    if (path_is_valid(state.thumbnail) && filestream_delete(state.thumbnail) != 0)
-      return dgt_fail("存档已删除，但缩略图删除失败。");
+      return dgt_fail(msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_THUMBNAIL_FAILED));
    return true;
+}
+
+/* Work on a private copy until Save; closing either native dialog discards it. */
+void desktop_mapping_read(desktop_button_mapping_t *mapping)
+{
+   unsigned port;
+   for (port = 0; port < MAX_USERS; port++)
+      memcpy(mapping->binds[port], input_config_binds[port],
+            sizeof(mapping->binds[port]));
+}
+
+bool desktop_mapping_save(const desktop_button_mapping_t *mapping)
+{
+   desktop_button_mapping_t previous;
+   unsigned port, row;
+   const char *path = path_get(RARCH_PATH_CONFIG);
+   if (!path || !*path)
+      return false;
+   desktop_mapping_read(&previous);
+   for (port = 0; port < MAX_USERS; port++)
+      for (row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+      {
+         /* Preserve metadata, mouse bindings and defaults. */
+         input_config_binds[port][row].key = mapping->binds[port][row].key;
+         input_config_binds[port][row].joykey = mapping->binds[port][row].joykey;
+         input_config_binds[port][row].joyaxis = mapping->binds[port][row].joyaxis;
+      }
+   if (config_save_file(path))
+   {
+      /* Autoconfig labels describe physical controls and must not survive
+       * a manual change to a different button or axis. */
+      for (port = 0; port < MAX_USERS; port++)
+         for (row = 0; row < DESKTOP_MAPPING_ROWS; row++)
+         {
+            struct input_bind_label *label = &input_config_bind_labels[port][row];
+            if (previous.binds[port][row].joykey != mapping->binds[port][row].joykey)
+            {
+               free(label->joykey);
+               label->joykey = NULL;
+            }
+            if (previous.binds[port][row].joyaxis != mapping->binds[port][row].joyaxis)
+            {
+               free(label->joyaxis);
+               label->joyaxis = NULL;
+            }
+         }
+      for (row = 0; row < RETROK_LAST; row++)
+         input_keyboard_mapping_bits(0, row);
+      for (port = 0; port < MAX_USERS; port++)
+         for (row = 0; row < RARCH_BIND_LIST_END; row++)
+            if (input_config_binds[port][row].valid)
+               input_keyboard_mapping_bits(1, input_config_binds[port][row].key);
+      return true;
+   }
+   for (port = 0; port < MAX_USERS; port++)
+      memcpy(input_config_binds[port], previous.binds[port],
+            sizeof(previous.binds[port]));
+   return false;
+}
+
+const char *desktop_mapping_label(unsigned row)
+{
+   return msg_hash_to_str(input_config_bind_map[row].desc);
+}
+
+void desktop_mapping_key_name(unsigned key, char *text, size_t size)
+{
+   if (key == RETROK_UNKNOWN)
+      strlcpy(text, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_NONE), size);
+   else
+      input_keymaps_translate_rk_to_str((enum retro_key)key, text, size);
+}
+
+void desktop_mapping_choice_name(unsigned choice, char *text, size_t size)
+{
+   static const enum msg_hash_enums directions[] = {
+      MENU_ENUM_LABEL_VALUE_INPUT_JOYPAD_UP, MENU_ENUM_LABEL_VALUE_INPUT_JOYPAD_DOWN,
+      MENU_ENUM_LABEL_VALUE_INPUT_JOYPAD_LEFT, MENU_ENUM_LABEL_VALUE_INPUT_JOYPAD_RIGHT
+   };
+   if (choice < 2)
+      strlcpy(text, msg_hash_to_str(choice == 0
+            ? MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_CURRENT
+            : MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AUTO), size);
+   else if (choice < 66)
+      snprintf(text, size, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_BUTTON), choice - 2);
+   else if (choice < 82)
+      snprintf(text, size, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_HAT),
+            (choice - 66) / 4, msg_hash_to_str(directions[(choice - 66) % 4]));
+   else
+      snprintf(text, size, msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_AXIS),
+            (choice - 82) / 2, (choice - 82) % 2 ? "+" : "-");
+}
+
+void desktop_mapping_choose(struct retro_keybind *bind, unsigned choice)
+{
+   static const unsigned hats[] = { HAT_UP_MASK, HAT_DOWN_MASK, HAT_LEFT_MASK, HAT_RIGHT_MASK };
+   if (!choice || choice >= DESKTOP_MAPPING_CHOICES)
+      return;
+   bind->joykey = NO_BTN;
+   bind->joyaxis = AXIS_NONE;
+   if (choice >= 2 && choice < 66)
+      bind->joykey = choice - 2;
+   else if (choice >= 66 && choice < 82)
+      bind->joykey = HAT_MAP((choice - 66) / 4, hats[(choice - 66) % 4]);
+   else if (choice >= 82)
+      bind->joyaxis = (choice - 82) % 2 ? AXIS_POS((choice - 82) / 2) : AXIS_NEG((choice - 82) / 2);
+}
+
+void desktop_mapping_current_name(unsigned port, unsigned row,
+      const struct retro_keybind *bind, char *text, size_t size)
+{
+   struct retro_keybind candidate = *bind;
+   unsigned choice;
+   /* Show what automatic configuration currently resolves to as well. */
+   if (bind->joykey == NO_BTN && bind->joyaxis == AXIS_NONE)
+   {
+      const struct retro_keybind *automatic = input_config_get_bind_auto(port, row);
+      if (automatic) candidate = *automatic;
+      bind = &candidate;
+   }
+   for (choice = 1; choice < DESKTOP_MAPPING_CHOICES; choice++)
+   {
+      struct retro_keybind option = candidate;
+      desktop_mapping_choose(&option, choice);
+      if (option.joykey == bind->joykey && option.joyaxis == bind->joyaxis)
+      {
+         desktop_mapping_choice_name(choice, text, size);
+         return;
+      }
+   }
+   input_config_get_bind_string_joykey(false, text, "", bind, NULL, size);
+   if (bind->joykey == NO_BTN)
+      input_config_get_bind_string_joyaxis(false, text, "", bind, NULL, size);
+}
+
+static bool desktop_mapping_capture_sample(desktop_mapping_capture_t *capture,
+      struct retro_keybind *bind)
+{
+   input_driver_state_t *input = input_state_get_ptr();
+   const input_device_driver_t *drivers[2];
+   unsigned source, i;
+   unsigned port = config_get_ptr()->uints.input_joypad_index[capture->port];
+   static const unsigned hats[] = { HAT_UP_MASK, HAT_DOWN_MASK, HAT_LEFT_MASK, HAT_RIGHT_MASK };
+   if (port >= MAX_INPUT_DEVICES) return false;
+   drivers[0] = input->primary_joypad;
+   drivers[1] = input->secondary_joypad;
+   for (source = 0; source < 2; source++)
+   {
+      const input_device_driver_t *driver = drivers[source];
+      bool baseline = !bind || capture->drivers[source] != driver;
+      capture->drivers[source] = driver;
+      if (!driver) continue;
+      if (driver->poll) driver->poll();
+      if (driver->query_pad && !driver->query_pad(port))
+      {
+         capture->drivers[source] = NULL;
+         continue;
+      }
+      if (driver->button)
+         for (i = 0; i < DESKTOP_MAPPING_BUTTONS + 16; i++)
+         {
+            uint16_t button = i < DESKTOP_MAPPING_BUTTONS ? i
+                  : HAT_MAP((i - DESKTOP_MAPPING_BUTTONS) / 4, hats[(i - DESKTOP_MAPPING_BUTTONS) % 4]);
+            bool down = driver->button(port, button) != 0;
+            bool pressed = down && !capture->buttons[source][i];
+            capture->buttons[source][i] = down;
+            if (!baseline && pressed)
+            {
+               bind->joykey = button;
+               bind->joyaxis = AXIS_NONE;
+               return true;
+            }
+         }
+      if (driver->axis)
+         for (i = 0; i < DESKTOP_MAPPING_AXES; i++)
+         {
+            int value = driver->axis(port, AXIS_POS(i)) + driver->axis(port, AXIS_NEG(i));
+            if (baseline || abs(value) < 8000)
+               capture->rested[source][i] = value;
+            else if (abs(value) >= 20000 && abs(value - capture->rested[source][i]) >= 16000)
+            {
+               bind->joykey = NO_BTN;
+               bind->joyaxis = value > 0 ? AXIS_POS(i) : AXIS_NEG(i);
+               return true;
+            }
+         }
+   }
+   return false;
+}
+
+void desktop_mapping_capture_begin(desktop_mapping_capture_t *capture, unsigned port)
+{
+   memset(capture, 0, sizeof(*capture));
+   capture->port = port < MAX_USERS ? port : 0;
+   desktop_mapping_capture_sample(capture, NULL);
+}
+
+bool desktop_mapping_capture_poll(desktop_mapping_capture_t *capture,
+      struct retro_keybind *bind)
+{
+   return desktop_mapping_capture_sample(capture, bind);
+}
+
+void desktop_mapping_session_begin(void)
+{
+   input_state_get_ptr()->flags |= INP_FLAG_NATIVE_BINDING
+         | INP_FLAG_BLOCK_LIBRETRO_INPUT | INP_FLAG_BLOCK_HOTKEY;
+}
+
+void desktop_mapping_session_end(void)
+{
+   input_driver_state_t *input = input_state_get_ptr();
+   input->flags &= ~(INP_FLAG_NATIVE_BINDING | INP_FLAG_MENU_PRESS_PENDING | INP_FLAG_MENU_PRESS_CANCEL);
+   input->flags |= INP_FLAG_WAIT_INPUT_RELEASE;
 }

@@ -13,7 +13,45 @@
 #define HAVE_DESKTOP_GAME_TOOLS 1
 #endif
 
+#include <stdint.h>
+#include <libretro.h>
+#include "../input/input_defines.h"
+#include "../input/input_types.h"
+
 RETRO_BEGIN_DECLS
+
+#define DESKTOP_MAPPING_ROWS RARCH_ANALOG_BIND_LIST_END
+#define DESKTOP_MAPPING_CHOICES (2 + 64 + 16 + 32)
+#define DESKTOP_MAPPING_BUTTONS 219
+#define DESKTOP_MAPPING_AXES 32
+typedef struct desktop_button_mapping
+{
+   struct retro_keybind binds[MAX_USERS][DESKTOP_MAPPING_ROWS];
+} desktop_button_mapping_t;
+
+/* Raw device snapshots are independent of the existing logical bindings. */
+typedef struct desktop_mapping_capture
+{
+   const void *drivers[2];
+   bool buttons[2][DESKTOP_MAPPING_BUTTONS + 16];
+   int16_t rested[2][DESKTOP_MAPPING_AXES];
+   unsigned port;
+} desktop_mapping_capture_t;
+
+void desktop_mapping_session_begin(void);
+void desktop_mapping_session_end(void);
+void desktop_mapping_capture_begin(desktop_mapping_capture_t *capture, unsigned port);
+bool desktop_mapping_capture_poll(desktop_mapping_capture_t *capture,
+      struct retro_keybind *bind);
+
+void desktop_mapping_read(desktop_button_mapping_t *mapping);
+bool desktop_mapping_save(const desktop_button_mapping_t *mapping);
+const char *desktop_mapping_label(unsigned row);
+void desktop_mapping_key_name(unsigned key, char *text, size_t size);
+void desktop_mapping_current_name(unsigned port, unsigned row,
+      const struct retro_keybind *bind, char *text, size_t size);
+void desktop_mapping_choice_name(unsigned choice, char *text, size_t size);
+void desktop_mapping_choose(struct retro_keybind *bind, unsigned choice);
 
 typedef struct desktop_cheat_option
 {

@@ -983,6 +983,9 @@ LRESULT win32_menu_loop(HWND owner, WPARAM wparam)
       case ID_M_SAVE_STATE:
          command_event(CMD_EVENT_SAVE_STATE, NULL);
          break;
+      case ID_M_BUTTON_MAPPING:
+         win32_button_mapping_show(owner);
+         break;
       case ID_M_CHEAT_MANAGER:
          win32_game_tools_show(owner, false);
          break;
@@ -1059,6 +1062,12 @@ static enum msg_hash_enums menu_id_to_label_enum(unsigned int menuId)
 {
    switch (menuId)
    {
+      case ID_M_CHEAT_MANAGER:
+         return MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS;
+      case ID_M_SAVE_MANAGER:
+         return MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES;
+      case ID_M_BUTTON_MAPPING:
+         return MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE;
       case ID_M_LOAD_CONTENT:
          return MENU_ENUM_LABEL_VALUE_LOAD_CONTENT_LIST;
       case ID_M_RESET:
@@ -1416,8 +1425,18 @@ HMENU win32_resources_create_menu(void)
    AppendMenuA(menu_bar, MF_POPUP, (UINT_PTR)command_menu, "Command");
 
    /* Game tools sit beside Command and open their windows directly. */
-   AppendMenuW(menu_bar, MF_STRING, ID_M_CHEAT_MANAGER, L"\u91d1\u624b\u6307");
-   AppendMenuW(menu_bar, MF_STRING, ID_M_SAVE_MANAGER, L"\u5b58\u6863\u7ba1\u7406");
+   AppendMenuW(menu_bar, MF_STRING, ID_M_CHEAT_MANAGER, win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_CHEATS));
+   AppendMenuW(menu_bar, MF_STRING, ID_M_SAVE_MANAGER, win32_game_tools_label(MENU_ENUM_LABEL_VALUE_DESKTOP_TOOLS_SAVES));
+
+   {
+      wchar_t *title = utf8_to_utf16_string_alloc(
+            msg_hash_to_str(MENU_ENUM_LABEL_VALUE_DESKTOP_MAPPING_TITLE));
+      if (title)
+      {
+         AppendMenuW(menu_bar, MF_STRING, ID_M_BUTTON_MAPPING, title);
+         free(title);
+      }
+   }
 
    /* ---- Window ---- */
    window_menu = CreatePopupMenu();

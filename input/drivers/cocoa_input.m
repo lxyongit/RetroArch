@@ -351,8 +351,7 @@ void apple_input_keyboard_event(bool down,
          character, (enum retro_mod)mod, device);
 }
 #else
-void apple_input_keyboard_event(bool down,
-      unsigned code, uint32_t character, uint32_t mod, unsigned device)
+unsigned cocoa_input_keycode_to_hid(unsigned code)
 {
    /* Taken from https://github.com/depp/keycode,
     * check keycode.h for license. */
@@ -366,7 +365,13 @@ void apple_input_keyboard_event(bool down,
       62, 63, 64, 60, 65, 66,255, 68,255,104,107,105,255, 67,255, 69,
       255,106,117, 74, 75, 76, 61, 77, 59, 78, 58, 80, 79, 81, 82,255
    };
-   code                  = HIDKEY(code);
+   return HIDKEY(code);
+}
+
+void apple_input_keyboard_event(bool down,
+      unsigned code, uint32_t character, uint32_t mod, unsigned device)
+{
+   code = cocoa_input_keycode_to_hid(code);
    if (code == 0 || code >= MAX_KEYS)
       return;
 

@@ -187,7 +187,8 @@ enum input_driver_state_flags
    INP_FLAG_DEFERRED_WAIT_KEYS       = (1 << 8),
    INP_FLAG_WAIT_INPUT_RELEASE       = (1 << 9),
    INP_FLAG_MENU_PRESS_PENDING       = (1 << 10),
-   INP_FLAG_MENU_PRESS_CANCEL        = (1 << 11)
+   INP_FLAG_MENU_PRESS_CANCEL        = (1 << 11),
+   INP_FLAG_NATIVE_BINDING           = (1 << 12)
 };
 
 #ifdef HAVE_BSV_MOVIE
@@ -1147,6 +1148,10 @@ size_t input_config_get_bind_string_joykey(
       char *s, const char *prefix,
       const struct retro_keybind *bind,
       const struct input_bind_label *label, size_t len);
+
+/* Update the keyboard mapping filter after a binding changes.
+ * mode: 0 clears the key, 1 marks it as mapped. */
+void input_keyboard_mapping_bits(unsigned mode, unsigned key);
 
 bool input_key_pressed(int key, bool keyboard_pressed);
 

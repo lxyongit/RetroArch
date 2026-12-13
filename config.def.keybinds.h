@@ -1404,7 +1404,7 @@ static const struct retro_keybind retro_keybinds_1[] = {
    /* Hotkeys */
    {
       AXIS_NONE, AXIS_NONE,
-      MENU_ENUM_LABEL_VALUE_INPUT_META_ENABLE_HOTKEY, RETROK_UNKNOWN,
+      MENU_ENUM_LABEL_VALUE_INPUT_META_ENABLE_HOTKEY, RETROK_TAB,
       RARCH_ENABLE_HOTKEY, NO_BTN, NO_BTN, 0,
       true
    },

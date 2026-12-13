@@ -26,6 +26,8 @@
 
 #include "../input_driver.h"
 
+unsigned cocoa_input_keycode_to_hid(unsigned code);
+
 /* Input responder */
 #define MAX_TOUCHES  16
 
